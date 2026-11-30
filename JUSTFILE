@@ -67,31 +67,38 @@ deploy *args:
   fi
 
   declare -A old
+  failed=()
   capture_old() { # $1=host
-    old[$1]="$(ssh "$1" readlink -f /run/current-system)"
+    old[$1]="$(ssh "$1" readlink -f /nix/var/nix/profiles/system)"
     nix copy --no-check-sigs --substitute-on-destination --from "ssh://$1?compress=true" "${old[$1]}"
   }
-  show_diff() { # $1=host
+  show_diff() { # $1=host; profile (not /run/current-system) so a failed activation still diffs
     local new
-    new="$(ssh "$1" readlink -f /run/current-system)"
-    nix copy --no-check-sigs --substitute-on-destination --from "ssh://$1?compress=true" "$new"
+    [ -n "${old[$1]:-}" ] || { printf "%b==> %s: no old system captured, skipping diff%b\n" "$yellow" "$1" "$reset"; return 0; }
+    new="$(ssh "$1" readlink -f /nix/var/nix/profiles/system)" || return 0
+    nix copy --no-check-sigs --substitute-on-destination --from "ssh://$1?compress=true" "$new" || return 0
     printf "%b==> %s%b\n" "$bold" "$1" "$reset"
-    nvd diff "${old[$1]}" "$new"
+    if [ "${old[$1]}" = "$new" ]; then echo "system unchanged"; else nvd diff "${old[$1]}" "$new" || true; fi
   }
 
   if [ "$par" = "y" ]; then
     # colmena fans out; nvd capture/diff per host around the single apply
-    if [ "$use_nvd" = "y" ]; then for host in $hosts; do capture_old "$host"; done; fi
-    colmena apply --on "$on"
+    if [ "$use_nvd" = "y" ]; then for host in $hosts; do capture_old "$host" || true; done; fi
+    colmena apply --on "$on" || failed+=("$on")
     if [ "$use_nvd" = "y" ]; then for host in $hosts; do show_diff "$host"; done; fi
   else
-    # sequential: deploy + diff one host fully before next
+    # sequential: deploy + diff one host fully before next, keep going on failure
     for host in $hosts; do
       printf "%b==> %s%b\n" "$bold" "$host" "$reset"
-      if [ "$use_nvd" = "y" ]; then capture_old "$host"; fi
-      colmena apply --on "$host"
+      if [ "$use_nvd" = "y" ]; then capture_old "$host" || true; fi
+      colmena apply --on "$host" || failed+=("$host")
       if [ "$use_nvd" = "y" ]; then show_diff "$host"; fi
     done
+  fi
+
+  if [ ${#failed[@]} -gt 0 ]; then
+    printf "\n\033[31m==> deploy failed: %s\033[0m\n" "${failed[*]}"
+    exit 1
   fi
 
 # build the given host locally (fzf select if omitted)
