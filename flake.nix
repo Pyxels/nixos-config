@@ -40,7 +40,7 @@
 
     gitHooks = pkgs:
       import ./git-hooks.nix {
-        inherit inputs pkgs;
+        inherit inputs;
         inherit (pkgs.stdenv.hostPlatform) system;
       };
   in {
