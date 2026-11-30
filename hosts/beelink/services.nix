@@ -226,9 +226,10 @@
   services.oauth2-proxy = {
     enable = true;
     provider = "oidc";
-    extraConfig.reverse-proxy = true;
+    reverseProxy = true;
+    trustedProxyIP = ["127.0.0.1/32" "::1/128"];
     keyFile = config.age.secrets.oauth2ProxySecrets.path;
-    httpAddress = "http://0.0.0.0:4180";
+    httpAddress = "http://127.0.0.1:4180";
   };
   customConfig.caddy-oauth2 = {
     enable = true;

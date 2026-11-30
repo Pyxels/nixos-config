@@ -67,6 +67,7 @@ in {
     keyFile = config.age.secrets.oauth2-proxy.path;
     httpAddress = "http://127.0.0.1:4180";
     reverseProxy = true;
+    trustedProxyIP = ["127.0.0.1/32" "::1/128"];
     # caddy forward_auth only asks for a decision, never proxies through
     upstream = ["static://202"];
     email.domains = ["*"];
