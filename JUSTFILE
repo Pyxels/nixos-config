@@ -69,12 +69,12 @@ deploy *args:
   declare -A old
   capture_old() { # $1=host
     old[$1]="$(ssh "$1" readlink -f /run/current-system)"
-    nix copy --no-check-sigs --from "ssh://$1" "${old[$1]}"
+    nix copy --no-check-sigs --substitute-on-destination --from "ssh://$1?compress=true" "${old[$1]}"
   }
   show_diff() { # $1=host
     local new
     new="$(ssh "$1" readlink -f /run/current-system)"
-    nix copy --no-check-sigs --from "ssh://$1" "$new"
+    nix copy --no-check-sigs --substitute-on-destination --from "ssh://$1?compress=true" "$new"
     printf "%b==> %s%b\n" "$bold" "$1" "$reset"
     nvd diff "${old[$1]}" "$new"
   }
