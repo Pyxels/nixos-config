@@ -9,7 +9,6 @@
     ./hardware.nix
     ./disko.nix
     ./services.nix
-    ./home-assistant.nix
     ../../profiles/server.nix
   ];
 

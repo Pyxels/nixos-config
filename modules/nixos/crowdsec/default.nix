@@ -52,11 +52,7 @@ in {
               };
               client.credentials_path = "${stateDir}/local_api_credentials.yaml";
             };
-            prometheus = {
-              enabled = true;
-              listen_addr = "0.0.0.0";
-              listen_port = 13224;
-            };
+            prometheus.enabled = false;
           };
 
           console = {

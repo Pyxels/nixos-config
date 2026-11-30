@@ -5,7 +5,6 @@ _: {
     ./crowdsec
     ./crowdsec-sync-client
     ./crowdsec-sync-server
-    ./jellyfin-exporter
     ./reboot-required
   ];
 }

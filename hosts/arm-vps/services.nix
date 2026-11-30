@@ -51,14 +51,6 @@ in {
     };
   };
 
-  services.uptime-kuma = {
-    enable = true;
-    settings = {
-      UPTIME_KUMA_HOST = "127.0.0.1";
-      UPTIME_KUMA_PORT = "3001";
-    };
-  };
-
   ### OAUTH2-PROXY ###
   services.oauth2-proxy = {
     enable = true;
@@ -102,12 +94,6 @@ in {
   ];
 
   customConfig = {
-    ### UPTIME KUMA ###
-    caddy-oauth2 = {
-      enable = true;
-      virtualHosts."up.${domain}" = lib.toInt config.services.uptime-kuma.settings.UPTIME_KUMA_PORT;
-    };
-
     ### CROWDSEC ###
     crowdsec.enable = true;
     crowdsec-sync-server = {

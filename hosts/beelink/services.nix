@@ -8,27 +8,6 @@
       file = ../../secrets/beelink-private-domain.age;
       owner = "caddy";
     };
-    sonarr = {
-      file = ../../secrets/beelink-sonarr-key.age;
-      group = "media";
-      mode = "770";
-    };
-    radarr = {
-      file = ../../secrets/beelink-radarr-key.age;
-      group = "media";
-      mode = "770";
-    };
-    prowlarr = {
-      file = ../../secrets/beelink-prowlarr-key.age;
-      group = "media";
-      mode = "770";
-    };
-    jellyfin-exporter.file = ../../secrets/beelink-jellyfin-exporter.age;
-    grafana-secret-key = {
-      file = ../../secrets/beelink-grafana-secret-key.age;
-      owner = "grafana";
-      group = "grafana";
-    };
   };
 
   ### OVERRIDES ###
@@ -70,10 +49,6 @@
     sonarr.enable = true;
     prowlarr.enable = true;
   };
-  customConfig.jellyfin-exporter = {
-    enable = true;
-    secrets = config.age.secrets.jellyfin-exporter.path;
-  };
 
   users.groups."media".members = [
     "jonas"
@@ -97,131 +72,6 @@
     };
   };
 
-  ### SCRUTINY ###
-  services.scrutiny = {
-    enable = true;
-  };
-
-  ### Monitoring ###
-  services = {
-    prometheus = {
-      port = 3020;
-      enable = true;
-      retentionTime = "90y";
-      extraFlags = ["--web.enable-remote-write-receiver"];
-
-      exporters = {
-        node = {
-          port = 3021;
-          enabledCollectors = [
-            "systemd"
-            "filesystem"
-          ];
-          enable = true;
-        };
-        exportarr-sonarr = {
-          port = 3022;
-          enable = true;
-          group = "media";
-          url = "http://127.0.0.1:8989";
-          apiKeyFile = config.age.secrets.sonarr.path;
-          environment.ENABLE_ADDITIONAL_METRICS = "true";
-        };
-        exportarr-radarr = {
-          port = 3023;
-          enable = true;
-          group = "media";
-          url = "http://127.0.0.1:7878";
-          apiKeyFile = config.age.secrets.radarr.path;
-        };
-        exportarr-prowlarr = {
-          port = 3024;
-          enable = true;
-          group = "media";
-          url = "http://127.0.0.1:9696";
-          apiKeyFile = config.age.secrets.prowlarr.path;
-        };
-      };
-
-      scrapeConfigs = [
-        {
-          job_name = "local";
-          static_configs = [
-            {
-              targets = [
-                "127.0.0.1:${toString config.services.prometheus.exporters.node.port}"
-                "127.0.0.1:${toString config.services.prometheus.exporters.exportarr-sonarr.port}"
-                "127.0.0.1:${toString config.services.prometheus.exporters.exportarr-radarr.port}"
-                "127.0.0.1:${toString config.services.prometheus.exporters.exportarr-prowlarr.port}"
-                "127.0.0.1:19091"
-                "127.0.0.1:9027" # jellyfin-exporter
-                "127.0.0.1:13224" # crowdsec
-              ];
-            }
-          ];
-        }
-        {
-          job_name = "hass";
-          metrics_path = "/api/prometheus";
-          static_configs = [
-            {targets = ["127.0.0.0:8123"];}
-          ];
-        }
-        {
-          job_name = "home";
-          static_configs = [
-            {
-              targets = [
-                "127.0.0.1:${builtins.head (builtins.split ":" (builtins.head config.virtualisation.oci-containers.containers.shelly-plugs-exporter.ports))}"
-              ];
-            }
-          ];
-        }
-        {
-          job_name = "arm-vps";
-          static_configs = [
-            {
-              targets = [
-                "arm-vps:13224" # crowdsec
-              ];
-            }
-          ];
-        }
-      ];
-    };
-
-    grafana = {
-      enable = true;
-
-      settings = {
-        server.http_port = 3010;
-        server.http_addr = "0.0.0.0";
-        analytics.reporting_enable = false;
-        security.secret_key = "$__file{${config.age.secrets.grafana-secret-key.path}}";
-      };
-
-      provision.datasources.settings = {
-        datasources = [
-          {
-            name = "Beelink-Prometheus";
-            type = "prometheus";
-            access = "proxy";
-            url = "http://127.0.0.1:${toString config.services.prometheus.port}";
-          }
-        ];
-      };
-    };
-  };
-  systemd.services.grafana.serviceConfig.EnvironmentFile = config.age.secrets.domain.path;
-
-  virtualisation.oci-containers.containers = {
-    shelly-plugs-exporter = {
-      image = "lukassoo/shelly-plus-plug-exporter:latest";
-      ports = ["10009:10009"];
-      volumes = ["/etc/shelly-plugs-exporter/config:/Config:ro"];
-    };
-  };
-
   ### REVERSE PROXY ###
   services.oauth2-proxy = {
     enable = true;
@@ -230,11 +80,6 @@
     trustedProxyIP = ["127.0.0.1/32" "::1/128"];
     keyFile = config.age.secrets.oauth2ProxySecrets.path;
     httpAddress = "http://127.0.0.1:4180";
-  };
-  customConfig.caddy-oauth2 = {
-    enable = true;
-    realIpHeader = "{http.request.header.CF-Connecting-IP}";
-    virtualHosts."grafana.{$DOMAIN}" = config.services.grafana.settings.server.http_port;
   };
 
   services.caddy = {
