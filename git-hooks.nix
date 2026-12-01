@@ -13,7 +13,6 @@ inputs.git-hooks.lib.${system}.run {
       settings.exclude = [
         "./hosts/vetus/hardware.nix"
         "./hosts/nixos-l540/hardware.nix"
-        "./templates/rust-crane/flake.nix"
         "./secrets/secrets.nix"
       ];
     };
