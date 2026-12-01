@@ -1,0 +1,28 @@
+# Tools come from the flake dev shell (direnv).
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
+
+_default:
+    @{{ just_executable() }} --list
+
+# The commit gate: every flake check (the hooks among them)
+check:
+    nix flake check --keep-going
+
+# Init: removed by itself after the first run
+# Names the project <name>, stages every file for the flake (git init when needed) and removes this recipe
+init name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! "$1" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo "The name may only hold letters, digits, dots, dashes and underscores."
+        exit 1
+    fi
+    grep -rlZ --exclude-dir=.git --exclude-dir=.direnv --exclude=JUSTFILE __PROJECT__ . | xargs -0 -r sed -i "s/__PROJECT__/$1/g"
+    sed -i '/^# Init: /,/^# End init$/d' JUSTFILE
+    {{ just_executable() }} --unstable --fmt --justfile JUSTFILE
+    git rev-parse --git-dir > /dev/null 2>&1 || git init -q -b master
+    git add -A
+    echo "Named $1. Next: direnv allow"
+# End init

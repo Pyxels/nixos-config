@@ -1,0 +1,16 @@
+name: release-please
+on:
+  push:
+    branches: [master]
+permissions:
+  contents: write
+  pull-requests: write
+# Two runs never push to the release PR's branch at once
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
