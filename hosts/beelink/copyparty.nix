@@ -16,10 +16,15 @@
       xff-src = "127.0.0.1/32,::1/128";
       rproxy = 1;
       idp-h-usr = "X-Auth-Request-Preferred-Username";
+      # remember idp usernames across restarts so shares keep working
+      idp-store = 2;
+      # guest links (optionally writable) served at /share, bypassing oauth2-proxy
+      shr = "/share";
     };
     volumes."/" = {
       path = "/var/lib/copyparty/data";
-      access.rwmd = "*";
+      # @acct = logged-in users only; anonymous requests (via /share) get nothing here
+      access.rwmd = "@acct";
       flags = {
         e2d = true;
         scan = 600;
@@ -28,9 +33,13 @@
     # browse/download only; the copyparty user also lacks unix write permission there
     volumes."/hdd" = {
       path = "/mnt/big_hdd";
-      access.r = "*";
+      access.r = "@acct";
     };
   };
 
-  customConfig.caddy-oauth2.virtualHosts."copy.{$DOMAIN}" = config.services.copyparty.settings.p;
+  customConfig.caddy-oauth2 = {
+    virtualHosts."copy.{$DOMAIN}" = config.services.copyparty.settings.p;
+    # share pages plus the static assets they load
+    publicPaths."copy.{$DOMAIN}" = ["/share/*" "/.cpr/*"];
+  };
 }

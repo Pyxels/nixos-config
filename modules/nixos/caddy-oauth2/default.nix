@@ -6,7 +6,24 @@
 with lib; let
   cfg = config.customConfig.caddy-oauth2;
 
-  mkOauth2Proxy = port: ''
+  identityHeaders = ["X-Auth-Request-User" "X-Auth-Request-Email" "X-Auth-Request-Preferred-Username"];
+
+  mkPublicPaths = host: port: let
+    paths = cfg.publicPaths.${host} or [];
+  in
+    optionalString (paths != []) ''
+      @public path ${concatStringsSep " " paths}
+      handle @public {
+        reverse_proxy http://127.0.0.1:${toString port} {
+          # no forward_auth here, so drop client-sent identity headers ourselves
+          ${concatMapStringsSep "\n    " (h: "header_up -${h}") identityHeaders}
+        }
+      }
+
+    '';
+
+  mkOauth2Proxy = host: port: ''
+    ${mkPublicPaths host port}
     handle /oauth2/* {
       reverse_proxy ${cfg.proxyAddress} {
         header_up X-Real-IP ${cfg.realIpHeader}
@@ -20,7 +37,7 @@ with lib; let
 
         header_up X-Real-IP ${cfg.realIpHeader}
         # identity for the upstream; caddy strips client-sent copies when absent from the auth response
-        copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Preferred-Username
+        copy_headers ${concatStringsSep " " identityHeaders}
 
         @error status 401
         handle_response @error {
@@ -39,6 +56,12 @@ in {
       default = {};
       example = {"grafana.example.com" = 3000;};
       description = "Caddy virtual hosts to protect, mapped to the local port they proxy to.";
+    };
+    publicPaths = mkOption {
+      type = types.attrsOf (types.listOf types.str);
+      default = {};
+      example = {"files.example.com" = ["/share/*"];};
+      description = "Per virtual host, caddy path matchers served without authentication. The upstream must enforce its own access control.";
     };
     proxyAddress = mkOption {
       type = types.str;
@@ -62,7 +85,7 @@ in {
 
     services.caddy = {
       enable = true;
-      virtualHosts = mapAttrs (_: port: {extraConfig = mkOauth2Proxy port;}) cfg.virtualHosts;
+      virtualHosts = mapAttrs (host: port: {extraConfig = mkOauth2Proxy host port;}) cfg.virtualHosts;
     };
   };
 }
