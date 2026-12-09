@@ -1,4 +1,8 @@
 {config, ...}: {
+  imports = [
+    ./copyparty.nix
+  ];
+
   age.secrets = {
     oauth2ProxySecrets = {
       file = ../../secrets/oauth2-proxy.age;
@@ -80,6 +84,11 @@
     trustedProxyIP = ["127.0.0.1/32" "::1/128"];
     keyFile = config.age.secrets.oauth2ProxySecrets.path;
     httpAddress = "http://127.0.0.1:4180";
+    setXauthrequest = true;
+  };
+  customConfig.caddy-oauth2 = {
+    enable = true;
+    realIpHeader = "{http.request.header.CF-Connecting-IP}";
   };
 
   services.caddy = {

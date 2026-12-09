@@ -19,6 +19,8 @@ with lib; let
         uri /oauth2/auth
 
         header_up X-Real-IP ${cfg.realIpHeader}
+        # identity for the upstream; caddy strips client-sent copies when absent from the auth response
+        copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Preferred-Username
 
         @error status 401
         handle_response @error {
